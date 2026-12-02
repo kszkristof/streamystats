@@ -24,7 +24,7 @@ import {
 } from "../watch-time-per-week-day";
 import { getStatisticsExclusions } from "./exclusions";
 import { isBetterDisplayName, normalizeGenre } from "./genres";
-import { getServer } from "./server";
+import { getServer, getServerWithSecrets } from "./server";
 
 interface JellyfinUser {
   Id: string;
@@ -523,18 +523,30 @@ export const validateAdminWithJellyfin = async (): Promise<boolean> => {
     return false;
   }
 
-  const server = await getServer({ serverId: session.serverId });
+  const server =
+    session.authMethod === "oidc"
+      ? await getServerWithSecrets({ serverId: session.serverId })
+      : await getServer({ serverId: session.serverId });
   if (!server) {
     return false;
   }
 
   const c = await cookies();
-  const token = c.get("streamystats-token");
+  const token = c.get("streamystats-token")?.value;
+
+  const endpoint =
+    session.authMethod === "oidc" && "apiKey" in server
+      ? `${getInternalUrl(server)}/Users/${encodeURIComponent(session.id)}`
+      : `${getInternalUrl(server)}/Users/Me`;
+  const authToken =
+    session.authMethod === "oidc" && "apiKey" in server
+      ? server.apiKey
+      : token || "";
 
   try {
-    const response = await fetch(`${getInternalUrl(server)}/Users/Me`, {
+    const response = await fetch(endpoint, {
       method: "GET",
-      headers: jellyfinHeaders(token?.value || ""),
+      headers: jellyfinHeaders(authToken),
       signal: AbortSignal.timeout(5000),
     });
 

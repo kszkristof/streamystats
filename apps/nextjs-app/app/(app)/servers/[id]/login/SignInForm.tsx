@@ -26,7 +26,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { initiateQuickConnect, login, loginWithQuickConnect } from "@/lib/auth";
+import type { OidcPublicConfig } from "@/lib/oidc";
 import type { ServerPublic } from "@/lib/types";
+import { basePath } from "@/lib/utils";
 
 const FormSchema = z.object({
   username: z.string(),
@@ -36,9 +38,16 @@ const FormSchema = z.object({
 interface Props {
   server: ServerPublic;
   servers: ServerPublic[];
+  oidc?: OidcPublicConfig;
+  oidcError?: string | null;
 }
 
-export const SignInForm: React.FC<Props> = ({ server, servers }) => {
+export const SignInForm: React.FC<Props> = ({
+  server,
+  servers,
+  oidc,
+  oidcError,
+}) => {
   const [loading, setLoading] = useState(false);
   const [quickConnect, setQuickConnect] = useState<{
     code: string;
@@ -137,6 +146,11 @@ export const SignInForm: React.FC<Props> = ({ server, servers }) => {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {oidcError && (
+            <div className="mb-4 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {oidcError}
+            </div>
+          )}
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}
@@ -204,6 +218,20 @@ export const SignInForm: React.FC<Props> = ({ server, servers }) => {
                 onClick={startQuickConnect}
               >
                 Use Quick Connect
+              </Button>
+            )}
+            {oidc?.enabled && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                asChild
+              >
+                <a
+                  href={`${basePath}/api/auth/oidc/login?serverId=${server.id}`}
+                >
+                  Sign in with {oidc.providerName}
+                </a>
               </Button>
             )}
           </div>

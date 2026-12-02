@@ -6,7 +6,7 @@ import {
   getItemWriters,
 } from "@/lib/db/actor-types";
 import { getItemDetails, getSeasonsAndEpisodes } from "@/lib/db/items";
-import { getServer } from "@/lib/db/server";
+import { getServer, getServerWithSecrets } from "@/lib/db/server";
 import type { SeriesRecommendationItem } from "@/lib/db/similar-series-statistics";
 import { getSimilarSeriesForItem } from "@/lib/db/similar-series-statistics";
 import {
@@ -16,6 +16,7 @@ import {
 import { getMe, getViewerUserId, isUserAdmin } from "@/lib/db/users";
 import { jellyfinHeaders } from "@/lib/jellyfin-auth";
 import { getInternalUrl } from "@/lib/server-url";
+import { getSession } from "@/lib/session";
 import { getToken } from "@/lib/token";
 import { CastSection } from "./CastSection";
 import { ItemHeader } from "./ItemHeader";
@@ -58,11 +59,12 @@ export default async function ItemDetailsPage({
     redirect("/not-found");
   }
 
-  const [me, isAdmin, token, viewerUserId] = await Promise.all([
+  const [me, isAdmin, token, viewerUserId, session] = await Promise.all([
     getMe(),
     isUserAdmin(),
     getToken(),
     getViewerUserId(),
+    getSession(),
   ]);
 
   if (!me) {
@@ -79,9 +81,19 @@ export default async function ItemDetailsPage({
     redirect("/not-found");
   }
 
-  // Fetch played status from Jellyfin
-  const isPlayed = token
-    ? await getItemPlayedStatus(getInternalUrl(server), token, me.id, itemId)
+  // Fetch played status from Jellyfin (OIDC sessions have no user token, so use the server API key)
+  const jellyfinToken =
+    token ??
+    (session?.authMethod === "oidc"
+      ? (await getServerWithSecrets({ serverId: server.id }))?.apiKey
+      : undefined);
+  const isPlayed = jellyfinToken
+    ? await getItemPlayedStatus(
+        getInternalUrl(server),
+        jellyfinToken,
+        me.id,
+        itemId,
+      )
     : false;
 
   // Get similar items based on the specific item (not user-based)

@@ -3,8 +3,9 @@ import { jwtVerify } from "jose";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { basePath } from "@/lib/utils";
-import { getServer, getServers } from "./lib/db/server";
+import { getServer, getServers, getServerWithSecrets } from "./lib/db/server";
 import { jellyfinHeaders } from "./lib/jellyfin-auth";
+import { isOidcEnabled } from "./lib/oidc";
 import { getInternalUrl } from "./lib/server-url";
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -70,6 +71,7 @@ interface SessionUser {
   name: string;
   serverId: number;
   isAdmin: boolean;
+  authMethod?: "jellyfin" | "oidc";
 }
 
 enum ResultType {
@@ -189,6 +191,7 @@ const getSessionUser = async (
       name: payload.name as string,
       serverId: payload.serverId as number,
       isAdmin: payload.isAdmin as boolean,
+      authMethod: payload.authMethod === "oidc" ? "oidc" : "jellyfin",
     };
 
     if (
@@ -203,7 +206,6 @@ const getSessionUser = async (
           "Account permanently merged. Sign in with the destination account.",
       };
     }
-    // Validate the Jellyfin token is still valid
     const tokenValidation = await validateJellyfinToken(request, session);
     if (tokenValidation.type === ResultType.Error) {
       return {
@@ -287,22 +289,37 @@ function isPrefetchRequest(request: NextRequest): boolean {
 }
 
 /**
- * Validates that the Jellyfin access token is still valid.
- * This catches expired/revoked tokens even though the session JWT is valid.
+ * Validates that the session is still valid on Jellyfin.
+ * Password/Quick Connect sessions verify `streamystats-token` via `/Users/Me`;
+ * OIDC sessions verify the user still exists and isn't disabled via `/Users/:id`.
  */
 const validateJellyfinToken = async (
   request: NextRequest,
   session: SessionUser,
 ): Promise<Result<boolean>> => {
-  const tokenCookie = request.cookies.get("streamystats-token");
-  if (!tokenCookie?.value) {
-    return {
-      type: ResultType.Error,
-      error: "No access token found",
-    };
+  const isOidc = session.authMethod === "oidc";
+  let tokenCookieValue: string | undefined;
+
+  if (isOidc) {
+    if (!isOidcEnabled()) {
+      return {
+        type: ResultType.Error,
+        error: "OIDC authentication is not enabled",
+      };
+    }
+  } else {
+    tokenCookieValue = request.cookies.get("streamystats-token")?.value;
+    if (!tokenCookieValue) {
+      return {
+        type: ResultType.Error,
+        error: "No access token found",
+      };
+    }
   }
 
-  const cacheKey = `${tokenCookie.value}:${session.serverId}:${session.id}`;
+  const cacheKey = isOidc
+    ? `oidc:${session.serverId}:${session.id}`
+    : `${tokenCookieValue}:${session.serverId}:${session.id}`;
   const cached = tokenValidationCache.get(cacheKey);
   const now = Date.now();
   if (cached && cached.expiresAt > now) {
@@ -314,7 +331,9 @@ const validateJellyfinToken = async (
     return { type: ResultType.Success, data: true };
   }
 
-  const server = await getCachedServer(session.serverId.toString());
+  const server = isOidc
+    ? await getServerWithSecrets({ serverId: session.serverId })
+    : await getCachedServer(session.serverId.toString());
   if (!server) {
     return {
       type: ResultType.Error,
@@ -322,18 +341,29 @@ const validateJellyfinToken = async (
     };
   }
 
+  const endpoint = isOidc
+    ? `${getInternalUrl(server)}/Users/${encodeURIComponent(session.id)}`
+    : `${getInternalUrl(server)}/Users/Me`;
+  const authToken =
+    isOidc && "apiKey" in server ? server.apiKey : (tokenCookieValue ?? "");
+
   try {
-    const jellyfinResponse = await fetch(`${getInternalUrl(server)}/Users/Me`, {
+    const jellyfinResponse = await fetch(endpoint, {
       method: "GET",
-      headers: jellyfinHeaders(tokenCookie.value),
+      headers: jellyfinHeaders(authToken),
       signal: AbortSignal.timeout(5000),
     });
 
     if (!jellyfinResponse.ok) {
-      if (jellyfinResponse.status === 401) {
+      if (
+        jellyfinResponse.status === 401 ||
+        (isOidc && jellyfinResponse.status === 404)
+      ) {
         return {
           type: ResultType.Error,
-          error: "Access token is invalid or expired",
+          error: isOidc
+            ? "User not found on Jellyfin server"
+            : "Access token is invalid or expired",
         };
       }
       return {

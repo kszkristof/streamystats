@@ -77,8 +77,23 @@ The secrets below can also be read from a file by appending `_FILE` to their nam
 | `SESSION_SECRET` | Session signing secret |
 | `INTERNAL_API_KEY` | Job server to web app key, defaults to `SESSION_SECRET` |
 | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Server actions encryption key |
+| `OIDC_CLIENT_SECRET` | Optional OIDC client secret |
 
 When `DATABASE_URL` is not set, the connection also uses `POSTGRES_USER` (default `postgres`), `POSTGRES_HOST` (default `localhost`, `vectorchord` in the provided `docker-compose.yml`), `POSTGRES_PORT` (default `5432`) and `POSTGRES_DB` (default `streamystats`). Keep `DATABASE_URL` unset when you use `POSTGRES_PASSWORD_FILE`, otherwise it takes precedence.
+
+### OpenID Connect (OIDC / SSO)
+
+Set `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` on the `nextjs-app` (or AIO) container to enable SSO on the login page. Authenticated users are matched case-insensitively to existing Jellyfin users by username. Register `<your-streamystats-url>/api/auth/oidc/callback` as the redirect URI in your identity provider.
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `OIDC_ISSUER_URL` | Yes | — | OIDC issuer URL (supports discovery) |
+| `OIDC_CLIENT_ID` | Yes | — | OAuth 2.0 / OIDC client ID |
+| `OIDC_CLIENT_SECRET` | No | — | Client secret (omit for public PKCE clients; supports `_FILE`) |
+| `OIDC_REDIRECT_URI` | No | Auto-detected | Explicit callback URL (recommended behind reverse proxies) |
+| `OIDC_SCOPES` | No | `openid profile email` | Space-separated OIDC scopes |
+| `OIDC_USERNAME_CLAIM` | No | `preferred_username` | ID token / UserInfo claim matched against Jellyfin usernames |
+| `OIDC_PROVIDER_NAME` | No | `SSO` | Button label (`Sign in with <name>`) |
 
 ### Version Tags
 

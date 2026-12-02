@@ -2,22 +2,31 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getServer, getServers } from "@/lib/db/server";
+import { getOidcErrorMessage, getOidcPublicConfig } from "@/lib/oidc";
 import { SignInForm } from "./SignInForm";
 
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   return (
     <Suspense fallback={<LoginSkeleton />}>
-      <LoginContent params={params} />
+      <LoginContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function LoginContent({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+async function LoginContent({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const [{ id }, { error }] = await Promise.all([params, searchParams]);
   const server = await getServer({ serverId: id });
   const servers = await getServers();
 
@@ -25,7 +34,14 @@ async function LoginContent({ params }: { params: Promise<{ id: string }> }) {
     redirect("/not-found");
   }
 
-  return <SignInForm server={server} servers={servers} />;
+  return (
+    <SignInForm
+      server={server}
+      servers={servers}
+      oidc={getOidcPublicConfig()}
+      oidcError={getOidcErrorMessage(error)}
+    />
+  );
 }
 
 function LoginSkeleton() {

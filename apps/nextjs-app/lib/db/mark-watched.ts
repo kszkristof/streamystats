@@ -120,7 +120,9 @@ export async function markItemWatched(
   }
 
   const c = await cookies();
-  const token = c.get("streamystats-token")?.value;
+  const token =
+    c.get("streamystats-token")?.value ??
+    (session.authMethod === "oidc" ? server.apiKey : undefined);
 
   if (!token) {
     return { success: false, message: "No authentication token" };

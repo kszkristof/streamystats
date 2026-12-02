@@ -23,11 +23,14 @@ const SECRET = getSessionSecret();
 const SESSION_COOKIE = "streamystats-session";
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60; // 30 days
 
+export type AuthMethod = "jellyfin" | "oidc";
+
 export interface SessionUser {
   id: string;
   name: string;
   serverId: number;
   isAdmin: boolean;
+  authMethod?: AuthMethod;
 }
 
 interface SessionPayload extends JWTPayload {
@@ -35,6 +38,24 @@ interface SessionPayload extends JWTPayload {
   name: string;
   serverId: number;
   isAdmin: boolean;
+  authMethod?: AuthMethod;
+}
+
+/**
+ * Signs a session JWT for the given user.
+ */
+export async function signSessionToken(user: SessionUser): Promise<string> {
+  return await new SignJWT({
+    id: user.id,
+    name: user.name,
+    serverId: user.serverId,
+    isAdmin: user.isAdmin,
+    ...(user.authMethod ? { authMethod: user.authMethod } : {}),
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${SESSION_MAX_AGE}s`)
+    .sign(SECRET);
 }
 
 /**
@@ -42,16 +63,7 @@ interface SessionPayload extends JWTPayload {
  * The JWT signature ensures the cookie cannot be tampered with.
  */
 export async function createSession(user: SessionUser): Promise<void> {
-  const token = await new SignJWT({
-    id: user.id,
-    name: user.name,
-    serverId: user.serverId,
-    isAdmin: user.isAdmin,
-  })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_MAX_AGE}s`)
-    .sign(SECRET);
+  const token = await signSessionToken(user);
 
   const c = await cookies();
   const secure = await shouldUseSecureCookies();
@@ -92,6 +104,7 @@ export async function getSession(): Promise<SessionUser | null> {
       name: payload.name,
       serverId: payload.serverId,
       isAdmin: payload.isAdmin,
+      ...(payload.authMethod === "oidc" ? { authMethod: "oidc" as const } : {}),
     };
   } catch {
     // Invalid signature, expired, or malformed token

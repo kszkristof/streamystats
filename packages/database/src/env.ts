@@ -13,6 +13,7 @@ export const FILE_ENV_VARS = [
   "SESSION_SECRET",
   "INTERNAL_API_KEY",
   "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY",
+  "OIDC_CLIENT_SECRET",
 ] as const;
 
 export type FileEnvVar = (typeof FILE_ENV_VARS)[number];
