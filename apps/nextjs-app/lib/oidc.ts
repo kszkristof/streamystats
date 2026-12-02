@@ -21,6 +21,12 @@ export interface OidcPublicConfig {
   providerName: string;
 }
 
+export interface AuthMethodsConfig {
+  password: boolean;
+  quickConnect: boolean;
+  oidc: OidcPublicConfig;
+}
+
 export interface OidcStatePayload {
   state: string;
   nonce: string;
@@ -78,7 +84,37 @@ function parseHttpUrl(value: string | undefined): URL | null {
   }
 }
 
+function parseBooleanEnv(
+  value: string | undefined,
+  defaultValue: boolean,
+): boolean {
+  if (value === undefined) return defaultValue;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return defaultValue;
+  if (
+    normalized === "false" ||
+    normalized === "0" ||
+    normalized === "no" ||
+    normalized === "off"
+  ) {
+    return false;
+  }
+  if (
+    normalized === "true" ||
+    normalized === "1" ||
+    normalized === "yes" ||
+    normalized === "on"
+  ) {
+    return true;
+  }
+  return defaultValue;
+}
+
 export function getOidcConfig(): OidcConfig | null {
+  if (!parseBooleanEnv(process.env.OIDC_ENABLED, true)) {
+    return null;
+  }
+
   const issuerUrl = parseHttpUrl(process.env.OIDC_ISSUER_URL);
   const clientId = process.env.OIDC_CLIENT_ID?.trim();
 
@@ -114,6 +150,14 @@ export function getOidcPublicConfig(): OidcPublicConfig {
   return {
     enabled: config !== null,
     providerName: config?.providerName ?? "SSO",
+  };
+}
+
+export function getAuthMethods(): AuthMethodsConfig {
+  return {
+    password: parseBooleanEnv(process.env.AUTH_PASSWORD_ENABLED, true),
+    quickConnect: parseBooleanEnv(process.env.AUTH_QUICK_CONNECT_ENABLED, true),
+    oidc: getOidcPublicConfig(),
   };
 }
 

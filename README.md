@@ -87,6 +87,9 @@ Set `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` on the `nextjs-app` (or AIO) containe
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
+| `AUTH_PASSWORD_ENABLED` | No | `true` | Enable Jellyfin username/password login |
+| `AUTH_QUICK_CONNECT_ENABLED` | No | `true` | Enable Jellyfin Quick Connect login |
+| `OIDC_ENABLED` | No | `true` | Toggle OIDC on/off when `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` are set |
 | `OIDC_ISSUER_URL` | Yes | — | OIDC issuer URL (supports discovery) |
 | `OIDC_CLIENT_ID` | Yes | — | OAuth 2.0 / OIDC client ID |
 | `OIDC_CLIENT_SECRET` | No | — | Client secret (omit for public PKCE clients; supports `_FILE`) |

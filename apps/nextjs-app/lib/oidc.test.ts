@@ -4,6 +4,7 @@ import * as client from "openid-client";
 import {
   extractUsernameClaim,
   findJellyfinUserByName,
+  getAuthMethods,
   getOidcClientConfiguration,
   getOidcConfig,
   getOidcErrorMessage,
@@ -20,6 +21,9 @@ import {
 const originalFetch = globalThis.fetch;
 const savedEnv = { ...process.env };
 const OIDC_ENV_VARS = [
+  "AUTH_PASSWORD_ENABLED",
+  "AUTH_QUICK_CONNECT_ENABLED",
+  "OIDC_ENABLED",
   "OIDC_ISSUER_URL",
   "OIDC_CLIENT_ID",
   "OIDC_CLIENT_SECRET",
@@ -99,6 +103,33 @@ describe("OIDC configuration", () => {
     expect(getOidcErrorMessage("oidc_user_disabled")).toContain("disabled");
     expect(getOidcErrorMessage("arbitrary_injected_text")).toBeNull();
     expect(getOidcErrorMessage(undefined)).toBeNull();
+  });
+
+  test("toggles password, quick connect, and OIDC independently", () => {
+    expect(getAuthMethods()).toEqual({
+      password: true,
+      quickConnect: true,
+      oidc: { enabled: false, providerName: "SSO" },
+    });
+
+    process.env.AUTH_PASSWORD_ENABLED = "false";
+    process.env.AUTH_QUICK_CONNECT_ENABLED = "0";
+    process.env.OIDC_ISSUER_URL = "https://auth.example.com";
+    process.env.OIDC_CLIENT_ID = "client-123";
+    process.env.OIDC_PROVIDER_NAME = "Authentik";
+
+    expect(getAuthMethods()).toEqual({
+      password: false,
+      quickConnect: false,
+      oidc: { enabled: true, providerName: "Authentik" },
+    });
+
+    process.env.OIDC_ENABLED = "false";
+    expect(isOidcEnabled()).toBe(false);
+    expect(getAuthMethods().oidc).toEqual({
+      enabled: false,
+      providerName: "SSO",
+    });
   });
 });
 

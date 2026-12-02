@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getServer, getServers } from "@/lib/db/server";
-import { getOidcErrorMessage, getOidcPublicConfig } from "@/lib/oidc";
+import { getAuthMethods, getOidcErrorMessage } from "@/lib/oidc";
 import { SignInForm } from "./SignInForm";
 
 export default async function Page({
@@ -38,7 +38,7 @@ async function LoginContent({
     <SignInForm
       server={server}
       servers={servers}
-      oidc={getOidcPublicConfig()}
+      authMethods={getAuthMethods()}
       oidcError={getOidcErrorMessage(error)}
     />
   );

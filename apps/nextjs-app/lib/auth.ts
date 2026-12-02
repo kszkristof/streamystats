@@ -8,6 +8,7 @@ import { shouldUseSecureCookies } from "@/lib/secure-cookies";
 import { getServerWithSecrets } from "./db/server";
 import { parseDeviceName } from "./device";
 import { jellyfinClientHeaders, jellyfinHeaders } from "./jellyfin-auth";
+import { getAuthMethods } from "./oidc";
 import { getInternalUrl } from "./server-url";
 import { createSession } from "./session";
 
@@ -22,6 +23,10 @@ export const login = async ({
   password?: string | null;
   userAgent?: string;
 }): Promise<{ error: string } | undefined> => {
+  if (!getAuthMethods().password) {
+    return { error: "Password login is disabled" };
+  }
+
   const server = await getServerWithSecrets({ serverId: serverId.toString() });
 
   if (!server) {
@@ -59,6 +64,10 @@ export const initiateQuickConnect = async ({
   serverId: number;
   userAgent?: string;
 }): Promise<{ code: string; secret: string }> => {
+  if (!getAuthMethods().quickConnect) {
+    throw new Error("Quick Connect login is disabled");
+  }
+
   const server = await getServerWithSecrets({ serverId: serverId.toString() });
 
   if (!server) {
@@ -95,6 +104,10 @@ export const loginWithQuickConnect = async ({
   serverId: number;
   secret: string;
 }): Promise<boolean | { error: string }> => {
+  if (!getAuthMethods().quickConnect) {
+    return { error: "Quick Connect login is disabled" };
+  }
+
   const server = await getServerWithSecrets({ serverId: serverId.toString() });
 
   if (!server) {

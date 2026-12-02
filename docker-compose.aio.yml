@@ -29,7 +29,10 @@ services:
       # Stable encryption key for server action closures (prevents session breakage on redeploy)
       - NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}
       - NODE_ENV=production
-      # Optional: OpenID Connect (OIDC / SSO)
+      # Optional: Login methods & OpenID Connect (OIDC / SSO)
+      - AUTH_PASSWORD_ENABLED=${AUTH_PASSWORD_ENABLED:-true}
+      - AUTH_QUICK_CONNECT_ENABLED=${AUTH_QUICK_CONNECT_ENABLED:-true}
+      - OIDC_ENABLED=${OIDC_ENABLED:-true}
       - OIDC_ISSUER_URL=${OIDC_ISSUER_URL:-}
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
       # Or OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret (never set both)

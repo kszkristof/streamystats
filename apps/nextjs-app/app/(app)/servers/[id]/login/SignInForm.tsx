@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { initiateQuickConnect, login, loginWithQuickConnect } from "@/lib/auth";
-import type { OidcPublicConfig } from "@/lib/oidc";
+import type { AuthMethodsConfig } from "@/lib/oidc";
 import type { ServerPublic } from "@/lib/types";
 import { basePath } from "@/lib/utils";
 
@@ -38,16 +38,29 @@ const FormSchema = z.object({
 interface Props {
   server: ServerPublic;
   servers: ServerPublic[];
-  oidc?: OidcPublicConfig;
+  authMethods?: AuthMethodsConfig;
   oidcError?: string | null;
 }
+
+const DEFAULT_AUTH_METHODS: AuthMethodsConfig = {
+  password: true,
+  quickConnect: true,
+  oidc: { enabled: false, providerName: "SSO" },
+};
 
 export const SignInForm: React.FC<Props> = ({
   server,
   servers,
-  oidc,
+  authMethods = DEFAULT_AUTH_METHODS,
   oidcError,
 }) => {
+  const {
+    password: passwordEnabled,
+    quickConnect: quickConnectEnabled,
+    oidc,
+  } = authMethods;
+  const hasAnyLoginMethod =
+    passwordEnabled || quickConnectEnabled || oidc.enabled;
   const [loading, setLoading] = useState(false);
   const [quickConnect, setQuickConnect] = useState<{
     code: string;
@@ -151,90 +164,105 @@ export const SignInForm: React.FC<Props> = ({
               {oidcError}
             </div>
           )}
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="w-full space-y-6"
-            >
-              <FormField
-                control={form.control}
-                name="username"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Username</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="John"
-                        {...field}
-                        autoComplete="username"
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      Enter your Jellyfin username
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="**********"
-                        {...field}
-                        autoComplete="current-password"
-                      />
-                    </FormControl>
-                    <FormDescription>Jellyfin password</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+          {!hasAnyLoginMethod && (
+            <div className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              No login methods are enabled. Check your authentication
+              configuration.
+            </div>
+          )}
+          {passwordEnabled && (
+            <Form {...form}>
+              <form
+                onSubmit={form.handleSubmit(onSubmit)}
+                className="w-full space-y-6"
+              >
+                <FormField
+                  control={form.control}
+                  name="username"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Username</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="John"
+                          {...field}
+                          autoComplete="username"
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Enter your Jellyfin username
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="**********"
+                          {...field}
+                          autoComplete="current-password"
+                        />
+                      </FormControl>
+                      <FormDescription>Jellyfin password</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <Button type="submit">{loading ? <Spinner /> : "Sign In"}</Button>
-            </form>
-          </Form>
-          <div className="mt-6 space-y-2">
-            {quickConnect ? (
-              <>
-                <p className="text-center font-mono text-3xl tracking-widest">
-                  {quickConnect.code}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Enter this code under Quick Connect in your Jellyfin user
-                  settings.
-                </p>
-              </>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={startQuickConnect}
-              >
-                Use Quick Connect
-              </Button>
-            )}
-            {oidc?.enabled && (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                asChild
-              >
-                <a
-                  href={`${basePath}/api/auth/oidc/login?serverId=${server.id}`}
+                <Button type="submit">
+                  {loading ? <Spinner /> : "Sign In"}
+                </Button>
+              </form>
+            </Form>
+          )}
+          {(quickConnectEnabled || oidc.enabled) && (
+            <div className={passwordEnabled ? "mt-6 space-y-2" : "space-y-2"}>
+              {quickConnectEnabled &&
+                (quickConnect ? (
+                  <>
+                    <p className="text-center font-mono text-3xl tracking-widest">
+                      {quickConnect.code}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Enter this code under Quick Connect in your Jellyfin user
+                      settings.
+                    </p>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant={
+                      !passwordEnabled && !oidc.enabled ? "default" : "outline"
+                    }
+                    className="w-full"
+                    onClick={startQuickConnect}
+                  >
+                    Use Quick Connect
+                  </Button>
+                ))}
+              {oidc.enabled && (
+                <Button
+                  type="button"
+                  variant={!passwordEnabled ? "default" : "outline"}
+                  className="w-full"
+                  asChild
                 >
-                  Sign in with {oidc.providerName}
-                </a>
-              </Button>
-            )}
-          </div>
+                  <a
+                    href={`${basePath}/api/auth/oidc/login?serverId=${server.id}`}
+                  >
+                    Sign in with {oidc.providerName}
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
           {/* Only show this section if there are other servers available */}
           {servers.filter((s) => s.id !== server.id).length > 0 && (
             <div className="mt-6 space-y-4">
