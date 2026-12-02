@@ -29,6 +29,15 @@ services:
       # Stable encryption key for server action closures (prevents session breakage on redeploy)
       - NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}
       - NODE_ENV=production
+      # Optional: OpenID Connect (OIDC / SSO)
+      - OIDC_ISSUER_URL=${OIDC_ISSUER_URL:-}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      # Or OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret (never set both)
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
+      - OIDC_SCOPES=${OIDC_SCOPES:-}
+      - OIDC_USERNAME_CLAIM=${OIDC_USERNAME_CLAIM:-}
+      - OIDC_PROVIDER_NAME=${OIDC_PROVIDER_NAME:-}
       # Job server cron configuration (optional)
       - SESSION_POLL_INTERVAL_MS=${SESSION_POLL_INTERVAL_MS:-5000}
       - CRON_ACTIVITY_SYNC=${CRON_ACTIVITY_SYNC:-*/1 * * * *}

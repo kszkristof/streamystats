@@ -23,6 +23,15 @@ services:
       - INTERNAL_API_KEY=${INTERNAL_API_KEY:-${SESSION_SECRET}}
       # Stable encryption key for server action closures (prevents session breakage on redeploy)
       - NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}
+      # Optional: OpenID Connect (OIDC / SSO)
+      - OIDC_ISSUER_URL=${OIDC_ISSUER_URL:-}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      # Or OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret (never set both)
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
+      - OIDC_SCOPES=${OIDC_SCOPES:-}
+      - OIDC_USERNAME_CLAIM=${OIDC_USERNAME_CLAIM:-}
+      - OIDC_PROVIDER_NAME=${OIDC_PROVIDER_NAME:-}
     depends_on:
       vectorchord:
         condition: service_healthy

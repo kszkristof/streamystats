@@ -85,7 +85,8 @@ export async function GET(request: NextRequest) {
       secure: isSecureRequest({ headers: request.headers, publicOrigin }),
     });
     return response;
-  } catch {
+  } catch (error) {
+    console.error("[oidc] login initiation failed:", error);
     return NextResponse.redirect(
       new URL(
         `${basePath}/servers/${serverId}/login?error=oidc_auth_failed`,

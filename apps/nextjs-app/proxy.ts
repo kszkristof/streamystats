@@ -208,6 +208,11 @@ const getSessionUser = async (
     }
     const tokenValidation = await validateJellyfinToken(request, session);
     if (tokenValidation.type === ResultType.Error) {
+      if (session.authMethod === "oidc") {
+        console.warn(
+          `[oidc] session validation failed: ${tokenValidation.error}`,
+        );
+      }
       return {
         type: ResultType.Error,
         error: tokenValidation.error,

@@ -29,6 +29,27 @@ function isAccessDeniedError(error: unknown): boolean {
   );
 }
 
+function formatOidcError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const parts = [error.message];
+  if ("error" in error && typeof error.error === "string") {
+    parts.push(`error=${error.error}`);
+  }
+  if (
+    "error_description" in error &&
+    typeof error.error_description === "string"
+  ) {
+    parts.push(`description=${error.error_description}`);
+  }
+  if ("code" in error && typeof error.code === "string") {
+    parts.push(`code=${error.code}`);
+  }
+  if (error.cause instanceof Error) {
+    parts.push(`cause=${error.cause.message}`);
+  }
+  return parts.join(" | ");
+}
+
 export async function GET(request: NextRequest) {
   const config = getOidcConfig();
   if (!config) {
@@ -59,6 +80,9 @@ export async function GET(request: NextRequest) {
   const stateCookie = request.cookies.get(OIDC_STATE_COOKIE)?.value;
   const oidcState = stateCookie ? await verifyOidcState(stateCookie) : null;
   if (!oidcState) {
+    console.warn(
+      `[oidc] callback rejected: invalid or missing state cookie (cookiePresent=${Boolean(stateCookie)})`,
+    );
     return redirectWithError(null, "oidc_state_invalid");
   }
 
@@ -113,6 +137,7 @@ export async function GET(request: NextRequest) {
       });
     }
   } catch (error) {
+    console.error(`[oidc] callback failed: ${formatOidcError(error)}`);
     return redirectWithError(
       oidcState.serverId,
       isAccessDeniedError(error) ? "oidc_access_denied" : "oidc_auth_failed",
@@ -120,6 +145,9 @@ export async function GET(request: NextRequest) {
   }
 
   if (!username) {
+    console.warn(
+      `[oidc] callback rejected: missing claim "${config.usernameClaim}"`,
+    );
     return redirectWithError(oidcState.serverId, "oidc_missing_claim");
   }
 
@@ -130,14 +158,23 @@ export async function GET(request: NextRequest) {
   });
 
   if (!matchResult.ok) {
+    console.error(
+      `[oidc] Jellyfin user lookup failed for server ${oidcState.serverId}: ${matchResult.error}`,
+    );
     return redirectWithError(oidcState.serverId, "oidc_jellyfin_unreachable");
   }
 
   if (!matchResult.user) {
+    console.warn(
+      `[oidc] no Jellyfin user matched claim "${config.usernameClaim}" value "${username}" on server ${oidcState.serverId}`,
+    );
     return redirectWithError(oidcState.serverId, "oidc_user_not_found");
   }
 
   if (matchResult.user.isDisabled) {
+    console.warn(
+      `[oidc] matched Jellyfin user "${matchResult.user.name}" is disabled on server ${oidcState.serverId}`,
+    );
     return redirectWithError(oidcState.serverId, "oidc_user_disabled");
   }
 
@@ -147,6 +184,9 @@ export async function GET(request: NextRequest) {
       userId: matchResult.user.id,
     })
   ) {
+    console.warn(
+      `[oidc] matched Jellyfin user "${matchResult.user.name}" is merged on server ${oidcState.serverId}`,
+    );
     return redirectWithError(oidcState.serverId, "oidc_user_merged");
   }
 
